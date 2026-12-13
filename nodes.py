@@ -4,6 +4,9 @@ from typing_extensions import override
 
 from comfy_api.latest import ComfyExtension, io
 
+if not hasattr(io, "Color"):
+    raise ImportError("this ComfyUI's V3 node API has no Color input yet")
+
 
 def normalize_hex(value):
     """Turns any color text into "#RRGGBB".
@@ -31,7 +34,12 @@ class HexColorInput(io.ComfyNode):
             description="Pick a color and get it as a HEX string (#RRGGBB).",
             search_aliases=["hex", "color", "colour", "color picker"],
             inputs=[
-                io.Color.Input("hex_color", display_name="color", default="#000000", tooltip="The color. Click the swatch to pick it."),
+                # The socket keeps old workflows working, where a HEX string was linked into this input
+                io.MultiType.Input(
+                    io.Color.Input("hex_color", display_name="color", default="#000000", socketless=False,
+                                   tooltip="The color. Click the swatch to pick it, or connect a HEX string."),
+                    types=[io.String],
+                ),
             ],
             outputs=[
                 io.String.Output("HEX", display_name="HEX", tooltip="The color as #RRGGBB."),

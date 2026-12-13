@@ -32,5 +32,5 @@ PublisherId = "lovelybbq"
 DisplayName = "comfyui-custom-node-color"
 Icon = "https://raw.githubusercontent.com/lovelybbq/comfyui-custom-node-color/main/icon/icon.png"
 includes = [] 
-# "requires-comfyui" = ">=1.0.0"  # ComfyUI version compatibility
+"requires-comfyui" = ">=0.48.0"  # the first ComfyUI that ships frontend 1.60 or newer
 

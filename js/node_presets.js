@@ -121,20 +121,30 @@ const NO_STYLE = { bgcolor: null, color: null, shape: null, effects: {} };
  * a copy stays a copy.
  */
 export function applyDefaultPreset(node, { configuringGraph = false } = {}) {
-    if (configuringGraph || node.isVirtualNode || node.constructor?.isVirtualNode) return;
+    if (configuringGraph || node.isVirtualNode || node.constructor?.isVirtualNode || node.isSubgraphNode?.()) return;
     if (node.color || node.bgcolor || node.shape != null) return;
     const preset = Presets.defaultPreset();
     if (!preset) return;
     applyStyle(node, preset);
     const configure = node.configure;
     if (typeof configure !== "function") return;
-    node.configure = function (...args) {
-        delete this.configure;
-        applyStyle(this, NO_STYLE);
+    // Another extension may have put its own configure on this node already: it is put back, never deleted
+    const hadOwn = Object.prototype.hasOwnProperty.call(node, "configure");
+    let armed = true;
+    const wrapper = function (...args) {
+        if (armed) {
+            disarm();
+            applyStyle(this, NO_STYLE);
+        }
         return configure.apply(this, args);
     };
+    const disarm = () => {
+        armed = false;
+        if (node.configure !== wrapper) return; // someone wrapped it since: leave theirs, ours just passes through
+        if (hadOwn) node.configure = configure;
+        else delete node.configure;
+    };
+    node.configure = wrapper;
     // Not filled from saved data right after it was made: it is a new node and keeps the default
-    queueMicrotask(() => {
-        if (Object.prototype.hasOwnProperty.call(node, "configure")) delete node.configure;
-    });
+    queueMicrotask(disarm);
 }

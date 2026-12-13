@@ -574,15 +574,18 @@ export class LovelyColorPicker {
             className: "cp-input hex", attrs: { maxlength: 7, spellcheck: "false" }, 
             events: {
                 pointerdown: e => e.stopPropagation(),
+                // Applied while typing only at 6 digits, so "abcdef" doesn't flash #AABBCC on the way.
+                // A 3-digit value is expanded when the field is left or Enter is pressed.
                 input: (e) => {
                     let clean = e.target.value.replace(/[^0-9a-f]/gi, '').substring(0, 6);
                     e.target.value = "#" + clean;
-                    if (ColorUtils.isCompleteHex(clean)) {
+                    if (clean.length === 6) {
                         const rgb = ColorUtils.hexToRgb("#" + clean);
                         this.state = ColorUtils.rgbToHsv(rgb.r, rgb.g, rgb.b);
                         this.updateUI('hex');
                     }
-                }
+                },
+                blur: () => this.commitHexInput(),
             },
             parent: hexField
         });
@@ -831,7 +834,10 @@ export class LovelyColorPicker {
                 e.preventDefault();
                 e.stopPropagation();
                 if (e.key === "Escape") this.cancel();
-                else this.close();
+                else {
+                    if (e.target === this.hexInput) this.commitHexInput();
+                    this.close();
+                }
                 return;
             }
             if (!(e.ctrlKey || e.metaKey)) return;
@@ -921,6 +927,20 @@ export class LovelyColorPicker {
         ctx.fillStyle = g; ctx.fillRect(0, 0, this.hueCanvas.width, this.hueCanvas.height);
     }
 
+
+    /** Finishes the HEX field: a 3-digit value becomes its 6-digit color, anything incomplete shows the current color again */
+    commitHexInput() {
+        if (this.closed) return;
+        const clean = this.hexInput.value.replace(/[^0-9a-f]/gi, '');
+        if (clean.length === 3) {
+            const rgb = ColorUtils.hexToRgb("#" + clean);
+            this.state = ColorUtils.rgbToHsv(rgb.r, rgb.g, rgb.b);
+            this.updateUI();
+        } else if (clean.length !== 6) {
+            const rgb = this.getCurrentRgb();
+            this.hexInput.value = ColorUtils.rgbToHex(rgb.r, rgb.g, rgb.b);
+        }
+    }
     updateUI(skipInputType = null, notify = true) {
         const ctx = this.svCanvas.getContext("2d"), w = this.svCanvas.width, h = this.svCanvas.height;
         const rgb = ColorUtils.hsvToRgb(this.state.h, 1, 1);

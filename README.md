@@ -142,7 +142,7 @@ Then restart ComfyUI.
 ## ✅ Compatibility
 
 - Built for **Nodes 2.0**. The classic (LiteGraph) canvas is no longer supported.
-- Needs ComfyUI frontend 1.60 or newer. The Hex nodes need a ComfyUI version with the V3 node API and its color input.
+- Needs ComfyUI 0.48 or newer (frontend 1.60 or newer). On an older ComfyUI the picker still loads, but the Hex nodes are left out.
 - On frontend 1.61 and older, the right-click menu only shows extension items when one node is selected. For batches, use <kbd>C</kbd> or the toolbox button.
 - The group right-click menu doesn't take extension items, so select the group and press <kbd>C</kbd>.
 
