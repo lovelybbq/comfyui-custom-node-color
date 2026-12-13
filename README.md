@@ -1,125 +1,188 @@
-# ComfyUI Custom Node Color 🎨
+<div align="center">
 
-> **A modern, GUI-based color picker and utility suite for ComfyUI.** > Change node colors with style, pick colors from your screen, and handle HEX data efficiently.
+<img src="icon/icon.png" width="112" alt="Custom Node Color icon">
 
-> [!IMPORTANT]
-> NODES 2.0 ARE NOT TESTED FOR COMPATIBILITY
+# Custom Node Color
 
-![Interface Preview](screenshots/screenshot1.png)
+**A color picker for ComfyUI nodes and groups that looks like it shipped with ComfyUI.**<br>
+Colors, shapes, effects and presets, one press of <kbd>C</kbd> away.
 
-## ✨ Key Features
+[![Comfy Registry](https://img.shields.io/badge/Comfy_Registry-custom--node--color-1c1c1c?style=flat-square)](https://registry.comfy.org/nodes/custom-node-color)
+[![Nodes 2.0](https://img.shields.io/badge/built_for-Nodes_2.0-445224?style=flat-square)](#-compatibility)
+[![Frontend](https://img.shields.io/badge/frontend-1.60%2B-7f5c1f?style=flat-square)](#-compatibility)
+[![License](https://img.shields.io/badge/license-MIT-5d1623?style=flat-square)](LICENSE)
 
-- **Glassmorphism UI**: A modern interface with blur effects and smooth animations.
-- **Eyedropper Tool 🖊️**: Pick any color from your screen (works outside the browser window on Chrome/Edge/Opera).
-- **Favorites System ⭐**: Save up to 14 colors with a smart FIFO queue and overwrite warnings.
-- **Node Shape Selector**: Choose from 4 node shapes (Default, Box, Round, Card).
-- **Darker Header Option**: Apply a darker header style to nodes for better visual hierarchy.
-- **Keyboard Shortcut**: Press `C` key to quickly open the color picker for selected nodes.
-- **Batch Coloring**: Apply color and shape to multiple selected nodes instantly.
-- **Smart UX**: Auto-save on click-away, quick reset options, and helpful tooltips.
+<img src="screenshots/hero.png" width="100%" alt="Prompt and Sampling groups in green and bronze, the Custom Node Color picker open beside the KSampler">
 
----
+</div>
 
-## 🛠️ Context Menu Tools
+## ✨ Highlights
 
-### Custom Node Color
-*Accessed via Right-Click on any node.*
+- 🎨 **Native look.** Styled like ComfyUI's own menus, with its theme colors and corner sizes, dark or light.
+- ⚡ **Fast.** Select nodes or groups, press <kbd>C</kbd>, pick, done. Batches work too.
+- ⭐ **Favorites.** Keep up to 24 colors one click away, in the order you drag them into.
+- ✦ **Effects.** Outline, tinted widgets and a side stripe, all in the node's own colors.
+- 🗂️ **Presets.** Save a node's whole look and put it on other nodes, or make it the default for every new node.
+- 🔤 **Readable text.** Text turns dark or light to match the color, so every label stays easy to read.
+- 🖊️ **Eyedropper.** Take a color from anywhere on your screen.
+- ↩️ **Safe.** One <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes a whole picker session, and everything is saved with the workflow.
 
-This tool allows you to visually change the background color of any node in your workflow.
+## 🎨 The picker
 
-#### 🎮 Controls
-| Control | Icon | Action |
-| :--- | :---: | :--- |
-| **Pick Color** | 🎨 | Use the Saturation/Value square + Hue slider. |
-| **Eyedropper** | 🖊️ | Pick a pixel color from anywhere on your screen. |
-| **Darker Header** | ◐ | Toggle darker header style (global setting). |
-| **Favorite** | ☆ / ★ | Save current color / Remove from favorites. |
-| **Reset** | ↺ | Revert to the node's original color and shape. |
-| **Shape Selector** | Buttons | Choose node shape: Default, Box, Round, or Card. |
+<img src="screenshots/picker.png" align="right" width="300" alt="The picker with all favorites unfolded">
 
-> **Keyboard Shortcut:** Press `C` key with nodes selected to quickly open the color picker.
+Select one or more nodes or groups, then press <kbd>C</kbd>, click the palette button in the selection toolbox, or right-click and choose **Custom Node Color**.
 
-> **Note:** To use Batch Coloring, select multiple nodes, right-click one of them, and select "Custom Node Color". The chosen color and shape will apply to **all** selected nodes.
+- **Color:** saturation/value square, hue slider, RGB and HEX fields.
+- **Eyedropper:** picks any pixel on your screen, even outside the browser.
+- **Favorites:** ☆ saves the current color (up to 24). One row is always visible, and `…` unfolds the rest. Drag a color to reorder (hold it over `…` to drop it into the rest), and right-click it to **Remove** it.
+- **Shapes:** Default, Box, Round and Card.
+- **Darker header:** a deeper shade of the color for the title bar.
+- **Reset:** ↺ puts the original color, shape and effects back.
+- **Move it:** drag the three dots at the top. It stays inside the window and reopens where you left it.
+- <kbd>Enter</kbd> applies, <kbd>Esc</kbd> cancels, and clicking away keeps your changes.
 
-### Custom Group Color
-*Accessed via Right-Click → Edit Group.*
+<br clear="right">
 
-Change the background color of workflow groups with the same modern color picker interface.
+## ✦ Effects
 
-#### 🎮 Features
-- **Visual Group Styling**: Customize group colors to organize your workflow visually.
-- **Same Picker Interface**: Uses the same glassmorphism color picker with all features (eyedropper, favorites, etc.).
-- **Persistent Colors**: Group colors are saved with your workflow.
+Click ✦ at the end of the shape row to open the Effects menu. Every effect takes its color from the node, so there is nothing else to pick.
 
-> **How to use:** Right-click on a group, select "Edit Group", and choose "Custom Group Color" at the bottom of the menu.
+<img src="screenshots/effects.png" width="100%" alt="Four nodes with tinted widgets: alone, with Outline, with Stripe, and all three together">
 
----
+| Effect | What it does | Settings |
+| :--- | :--- | :--- |
+| **Outline** | A line around the node in a lighter shade of its color. It can also outline each widget field. | Width 1–4 px, Tone, Widgets |
+| **Tinted widgets** | Fields, toggles, sliders and the seed button take the node's colors. | None |
+| **Stripe** | A line down the node's left edge, through the footer too, in a livelier shade of the node color. | Width 2, 3, 4 or 6 px, Tone |
 
-## 📦 Node Library
+**Tone** sets how dark or light the outline or stripe is. **Auto** in the middle is the shade picked for you, and each step is 10% darker or lighter. Your last width and tone are used for the next node.
 
-Includes specialized nodes for handling color data within your workflows.
+<div align="center">
+<img src="screenshots/effects-menu.png" width="620" alt="The Effects menu next to the picker, with Outline, Tinted widgets and Stripe turned on">
+</div>
 
-![Nodes Preview](screenshots/screenshot2.png)
+Effects are saved in the workflow and stay on the node when it's bypassed.
 
-### 1️⃣ Hex Color Input
-An interactive node designed for easy color selection and HEX string generation.
+## 🗂️ Presets
 
-* **Output:** `HEX` (String, e.g., `#FF5733`)
+<img src="screenshots/presets.png" width="100%" alt="The presets menu next to the picker, with Prompt marked as Default">
 
-**Highlights:**
-* 🖱️ **Interactive**: Click the field to edit via text prompt.
-* 🎨 **Visual**: Real-time color preview square.
-* ✨ **Integrated**: "Pick Color" button opens the glassmorphism picker.
+Click the swatch book at the top of the picker to open your presets.
 
-### 2️⃣ Convert HEX To RGB
-A utility node that parses HEX strings into usable RGB integer channels.
+- **Save as preset** saves the node's whole look (color, header, shape and effects) under a name.
+- **Click** a preset to put it on the selected nodes. The menu stays open, so you can try a few, and **Cancel** undoes it.
+- **Right-click** a preset to set it as the default, rename it, update it to the current look, or remove it.
+- You can also right-click a node and use **Apply Preset**.
 
-**Inputs & Outputs:**
+**Default preset:** every node you add starts with it. Workflows you open, pasted nodes and undo keep their saved look, so old workflows never change. Notes, reroutes, primitives, subgraphs and nodes with their own color (like API nodes) are left alone. Presets are kept in your browser.
 
-| I/O | Name | Type | Description |
+## 🔤 Readable text
+
+<div align="center">
+<img src="screenshots/readable-text.png" width="620" alt="Dark and light nodes, each with readable text: light text on blue and bronze, dark text on their light versions">
+</div>
+
+On a light or mid-tone color, the title, labels, slot names, values and footer all switch to a text color that reads well on it (contrast of at least 4.5:1). Dark colors and ComfyUI's own palette colors keep the usual look.
+
+## 🔷 Shapes and header
+
+<div align="center">
+<img src="screenshots/shapes.png" width="620" alt="Default, Box, Round and Card node shapes"><br>
+<img src="screenshots/header.png" width="620" alt="A node with a darker header next to one with a flat header">
+</div>
+
+## 🧩 Whole workflows and groups
+
+<img src="screenshots/workflow.png" width="100%" alt="A text-to-image workflow in four colored groups: Models, Prompt, Sampling and Output">
+
+Select many nodes and press <kbd>C</kbd> to color them all at once. Groups work the same way: right-click a group and choose **Custom Group Color**, or select it and press <kbd>C</kbd>.
+
+## 📦 Nodes
+
+<img src="screenshots/hex-nodes.png" width="100%" alt="Hex Color Input connected to Convert HEX To RGB">
+
+**Hex Color Input** gives you a color as a HEX string. It uses ComfyUI's own color widget (click the swatch, or type a HEX value), and **Pick Color** opens this extension's picker with your favorites and the eyedropper. The output is always `#RRGGBB` (any alpha is dropped).
+
+**Convert HEX To RGB** turns a color into channels. Pick the color right on the node, or connect any HEX string to it, such as the output of Hex Color Input:
+
+| | Name | Type | Example |
 | :--- | :--- | :--- | :--- |
-| **Input** | `hex_color` | STRING | Hex string (e.g., `#FF5733` or `FF5733`). |
-| **Output** | `R` | INT | Red channel (0-255). |
-| **Output** | `G` | INT | Green channel (0-255). |
-| **Output** | `B` | INT | Blue channel (0-255). |
-| **Output** | `RGB` | STRING | Formatted string (e.g., `"255, 87, 51"`). |
+| Input | `color` | COLOR or STRING | `#FF5733`, `FF5733` or `#abc` |
+| Output | `R`, `G`, `B` | INT | `255`, `87`, `51` |
+| Output | `RGB` | STRING | `"255, 87, 51"` |
 
-**Robustness:**
-* ✅ Auto-validates and cleans input.
-* 🛡️ Handles invalid HEX gracefully (defaults to black).
+Both nodes use ComfyUI's V3 node API. Input that isn't valid HEX gives black instead of an error.
 
----
+## ⌨️ Shortcuts
+
+| Key | Action |
+| :--- | :--- |
+| <kbd>C</kbd> | Open the picker for the selected nodes or groups. Rebind it in **Settings → Keybinding** ("Custom Color"). |
+| <kbd>Enter</kbd> / <kbd>Esc</kbd> | Apply / cancel. |
+| <kbd>Delete</kbd> | Remove the focused favorite. |
+| <kbd>Alt</kbd> + <kbd>←</kbd> / <kbd>→</kbd> | Move the focused favorite one place. |
+| <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Undo the whole picker session. |
+| <kbd>↑</kbd> <kbd>↓</kbd> | Move through the Effects and Presets menus. |
 
 ## 📥 Installation
 
-### Method 1: ComfyUI Manager (Recommended)
-1.  Open **ComfyUI Manager**.
-2.  Search for `Custom Node Color`.
-3.  Click **Install**.
-4.  Restart ComfyUI.
+**ComfyUI Manager (recommended):** search for `Custom Node Color`, click **Install** and restart ComfyUI.
 
-### Method 2: Manual Git Clone
-1.  Navigate to your custom nodes folder:
-    ```bash
-    cd ComfyUI/custom_nodes/
-    ```
-2.  Clone the repository:
-    ```bash
-    git clone https://github.com/lovelybbq/comfyui-custom-node-color.git
-    ```
-3.  Restart ComfyUI.
+**Manual:**
 
-## 🌐 Browser Support
+```bash
+cd ComfyUI/custom_nodes
+git clone https://github.com/lovelybbq/comfyui-custom-node-color.git
+```
 
-| Browser | Eyedropper API | Note |
-| :--- | :---: | :--- |
-| **Chrome / Edge / Opera** | ✅ | Fully supported. |
-| **Firefox** | ❌ | API not supported yet (button hidden). |
+Then restart ComfyUI.
+
+## ✅ Compatibility
+
+- Built for **Nodes 2.0**. The classic (LiteGraph) canvas is no longer supported.
+- Needs ComfyUI frontend 1.60 or newer. The Hex nodes need a ComfyUI version with the V3 node API and its color input.
+- On frontend 1.61 and older, the right-click menu only shows extension items when one node is selected. For batches, use <kbd>C</kbd> or the toolbox button.
+- The group right-click menu doesn't take extension items, so select the group and press <kbd>C</kbd>.
+
+| Browser | Eyedropper |
+| :--- | :---: |
+| Chrome, Edge, Opera | ✅ |
+| Firefox, Safari | ❌ (the button is hidden) |
+
+<details>
+<summary><b>Full controls reference</b></summary>
+
+<br>
+
+| Control | Where | What it does |
+| :--- | :--- | :--- |
+| **Color** | Square and hue slider | Saturation/value square plus hue. RGB and HEX fields below it. |
+| **Eyedropper** | 🖊️ next to HEX | Picks a pixel anywhere on the screen (Chromium browsers). |
+| **Favorite** | ☆ / ★ | Saves the current color or removes it. Up to 24, oldest first out, with a warning before one is replaced. |
+| **Favorites row** | Under HEX | Click to use. Drag to reorder (hold over `…` to reach the rest; <kbd>Esc</kbd> puts it back). `…` unfolds the rest, click it again to fold. Right-click → **Remove**, or focus and press Delete. |
+| **Reset** | ↺ | Puts every selected node back to its original color, shape and effects. |
+| **Shape** | Shape icons | Default, Box, Round or Card (hover for the name). |
+| **Darker header** | Icon after the shapes | A darker title bar. Uncolored nodes start from your last choice (kept when you press Done). |
+| **Effects** | ✦ | Opens the Effects menu. Click an effect to turn it on or off. Enter or Space opens it, ↑/↓ move, Esc closes. |
+| **Outline** | Effects menu | Line around the node. Width 1–4 px, Tone, and **Widgets** (a 1 px line around each field, on by default). |
+| **Tinted widgets** | Effects menu | Fields take the header color (a darker node shade when the darker header is off). Toggles, sliders and the seed button use a light or deep version of the node color, whichever stands out (at least 3:1). |
+| **Stripe** | Effects menu | Line down the left edge, through the footer. Width 2/3/4/6 px and Tone. Its color is the node color, more saturated and pushed lighter or darker so it shows (2:1). Almost white or grey nodes get a soft grey line. |
+| **Tone** | Outline and Stripe | Auto in the middle. Each step left is 10% darker, each step right 10% lighter, two steps each way. |
+| **Presets** | Swatch book, top right | Click a preset to apply it. **Save as preset** saves the first node's look, then type a name and press Enter. Right-click: **Set as default** / **Unset default**, **Rename**, **Update to current**, **Remove**. |
+| **Move** | Three dots at the top | Drag to move. Stays inside the window, reopens where you left it. |
+| **Done / Cancel** | Bottom | Enter applies, Esc cancels, clicking away keeps changes. Delete is blocked while the picker is open, so nodes can't be deleted by accident. |
+
+</details>
 
 ## 🤝 Contributing
 
-Feedback is welcome! Feel free to open issues or submit pull requests if you have suggestions for improvements.
+Issues and pull requests are welcome.
 
 ## 📄 License
 
-MIT License.
+[MIT](LICENSE)
+
+<div align="center">
+<sub>Made with 🎨 by <a href="https://github.com/lovelybbq">lovelybbq</a></sub>
+</div>

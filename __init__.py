@@ -1,11 +1,12 @@
 """ComfyUI custom node color extension."""
 
-from .nodes import NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS
+from .nodes import CustomNodeColorExtension
 
 WEB_DIRECTORY = "./js"
 
-__all__ = [
-    "NODE_CLASS_MAPPINGS",
-    "NODE_DISPLAY_NAME_MAPPINGS",
-    "WEB_DIRECTORY",
-]
+
+async def comfy_entrypoint() -> CustomNodeColorExtension:
+    return CustomNodeColorExtension()
+
+
+__all__ = ["WEB_DIRECTORY", "comfy_entrypoint"]
