@@ -1,14 +1,17 @@
 // js/custom_background_color.js
 import { app } from "../../scripts/app.js";
 import { LovelyColorPicker } from "./lovely_color_picker.js";
+import { EFFECTS, EFFECT_NAMES, getEffect, setEffect, sameEffectValue, defaultEffectValue, normalizeEffectValue, effectsSupported, refreshNodeEffects } from "./node_effects.js";
+import { Presets, captureStyle, applyStyle, applyDefaultPreset } from "./node_presets.js";
 
 // ============================================================================
 // CONSTANTS
 // ============================================================================
-const DEFAULT_NODE_COLOR = "#000000";
-const DEFAULT_GROUP_COLOR = "#a4a4a4";
+const FALLBACK_NODE_COLOR = "#353535";
+const FALLBACK_GROUP_COLOR = "#3f789e";
 const HEADER_DARKEN_AMOUNT = 0.25; // 25% darker
 const SETTINGS_KEY = "ComfyUI_CustomColorNode_Settings";
+const COMMAND_ID = "customColor"; // same id as before 1.4.0, so users' custom keybindings keep working
 
 // ============================================================================
 // SETTINGS MANAGER
@@ -17,7 +20,7 @@ const Settings = {
     _cache: null,
     load() {
         if (!this._cache) {
-            try { this._cache = JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } 
+            try { this._cache = JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; }
             catch { this._cache = {}; }
         }
         return this._cache;
@@ -30,6 +33,15 @@ const Settings = {
     },
     set darkerHeader(value) {
         this.load().darkerHeader = value;
+        this.save();
+    },
+    /** Last kept settings of an effect (e.g. the outline width), so the next node starts with them */
+    effectValue(name) {
+        return this.load().effects?.[name] ?? null;
+    },
+    setEffectValue(name, value) {
+        const cache = this.load();
+        cache.effects = { ...cache.effects, [name]: value };
         this.save();
     }
 };
@@ -48,7 +60,7 @@ function darkenColor(hex, amount) {
     let r = (num >> 16) & 255;
     let g = (num >> 8) & 255;
     let b = num & 255;
-    
+
     // Convert to HSV
     r /= 255, g /= 255, b /= 255;
     const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
@@ -56,118 +68,313 @@ function darkenColor(hex, amount) {
     if (max !== min) {
         h = (max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4) / 6;
     }
-    
+
     // Darken (reduce V) and increase saturation
     v *= (1 - amount);
     s = Math.min(1, s * 1.15); // Increase saturation by 15%
-    
+
     // Convert back to RGB
     const i = Math.floor(h * 6), f = h * 6 - i, p = v * (1 - s), q = v * (1 - f * s), t = v * (1 - (1 - f) * s);
     const [rOut, gOut, bOut] = [[v, t, p], [q, v, p], [p, v, t], [p, q, v], [t, p, v], [v, p, q]][i % 6] || [0, 0, 0];
-    
+
     const rInt = Math.round(rOut * 255);
     const gInt = Math.round(gOut * 255);
     const bInt = Math.round(bOut * 255);
     return "#" + ((1 << 24) + (rInt << 16) + (gInt << 8) + bInt).toString(16).slice(1);
 }
 
+/** "#533", "#553333" and "#553333ff" -> "#553333"; anything else -> null */
+function toHex6(value) {
+    if (typeof value !== "string") return null;
+    let hex = value.trim().replace(/^#/, "");
+    if (/^[0-9a-f]{8}$/i.test(hex)) hex = hex.slice(0, 6); // drop alpha
+    if (/^[0-9a-f]{3}$/i.test(hex)) hex = hex.split("").map(c => c + c).join("");
+    return /^[0-9a-f]{6}$/i.test(hex) ? "#" + hex.toLowerCase() : null;
+}
+
+// Prefer the global classes; fall back to duck typing in case a future frontend stops exposing them
+const isNode = (item) => window.LGraphNode
+    ? item instanceof window.LGraphNode
+    : !!item && Array.isArray(item.inputs) && Array.isArray(item.outputs) && "type" in item;
+const isGroup = (item) => window.LGraphGroup
+    ? item instanceof window.LGraphGroup
+    : !!item && typeof item.recomputeInsideNodes === "function";
+
+/** All selected canvas items. Uses `selectedItems` (the old `selected_nodes` is deprecated). */
+function getSelectedItems(canvas) {
+    if (canvas?.selectedItems) return [...canvas.selectedItems];
+    return Object.values(canvas?.selected_nodes ?? {});
+}
+
+const getSelectedNodes = (canvas) => getSelectedItems(canvas).filter(isNode);
+const getSelectedGroups = (canvas) => getSelectedItems(canvas).filter(isGroup);
+
+/** Puts the item the user right-clicked first, so the picker starts from its color */
+const clickedFirst = (item, selected) =>
+    selected.includes(item) ? [item, ...selected.filter(other => other !== item)] : [item];
+
+/** The color the node is drawn with right now, as HEX. */
+function currentNodeColor(node) {
+    const candidates = [node.bgcolor, node.constructor?.bgcolor, window.LiteGraph?.NODE_DEFAULT_BGCOLOR];
+    for (const color of candidates) {
+        const hex = toHex6(color);
+        if (hex) return hex;
+    }
+    return FALLBACK_NODE_COLOR;
+}
+
+function currentGroupColor(group) {
+    return toHex6(group.color) ?? toHex6(window.LGraphCanvas?.node_colors?.pale_blue?.groupcolor) ?? FALLBACK_GROUP_COLOR;
+}
+
+/** true/false when the node's header clearly is / isn't the darker version of its body; null when unknown */
+function hasDarkerHeader(node) {
+    const body = toHex6(node.bgcolor);
+    const header = toHex6(node.color);
+    if (!body || !header) return null;
+    if (header === toHex6(darkenColor(body, HEADER_DARKEN_AMOUNT))) return true;
+    if (header === body) return false;
+    return null;
+}
+
+function redraw(canvas) {
+    canvas?.setDirty?.(true, true);
+    refreshNodeEffects(); // a newly colored node may need readable text
+}
+
+/** The picker's title: the node or group name for one, a count for several ("3 nodes", "2 nodes, 1 group") */
+function selectionTitle(nodes, groups) {
+    if (nodes.length === 1 && groups.length === 0) return nodes[0].getTitle?.() || nodes[0].title || nodes[0].type || "Node";
+    if (groups.length === 1 && nodes.length === 0) return groups[0].title || "Group";
+    const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    return [nodes.length && count(nodes.length, "node"), groups.length && count(groups.length, "group")].filter(Boolean).join(", ");
+}
+
+function openPicker(options) {
+    try {
+        new LovelyColorPicker(options);
+    } catch (e) {
+        console.error("[LovelyBBQ] Error opening Color Picker:", e);
+    }
+}
+
+// ============================================================================
+// PICKERS
+// ============================================================================
+
 /**
- * Opens color picker for nodes or groups
+ * Opens the color picker for one or more nodes (color, header style and shape).
+ * Groups selected together with the nodes get the same color.
  */
-function openColorPicker(items, colorProp, initialColor, title, hideReset, onUpdate, applyToHeader = false, enableShape = false) {
-    // Prevent opening multiple pickers
-    if (LovelyColorPicker.isOpen) return;
-    
-    // Track darker header state - read from global settings
-    let darkerHeaderEnabled = enableShape && Settings.darkerHeader;
-    
-    // Save only the properties we're going to modify
-    const originalColors = items.map(item => {
-        const originalState = { 
-            item, 
-            [colorProp]: item[colorProp] !== undefined ? item[colorProp] : null
-        };
-        if (applyToHeader) {
-            originalState.headerColor = item.color !== undefined ? item.color : null;
+function openNodeColorPicker(nodes, canvas = app.canvas, groups = []) {
+    if (LovelyColorPicker.isOpen || nodes.length === 0) return;
+
+    // The toggle shows what the node really has; for uncolored nodes it uses the last saved choice
+    const initialDarker = hasDarkerHeader(nodes[0]) ?? Settings.darkerHeader;
+    let darkerHeaderEnabled = initialDarker;
+    let pickedHex = null;        // color picked in this session, null until the user picks one
+    let headerToggled = false;   // the user clicked the darker header button in this session
+    let cancelled = false;
+
+    // Node color, bgcolor and shape are accessor properties in the new frontend,
+    // so restore them by assignment (`delete` does nothing on them).
+    const originals = nodes.map(node => ({
+        node,
+        bgcolor: node.bgcolor,
+        color: node.color,
+        shape: node.shape,
+        effects: Object.fromEntries(EFFECT_NAMES.map(name => [name, getEffect(node, name)])),
+    }));
+    const effectsChanged = ({ node, effects }) => EFFECT_NAMES.some(name => !sameEffectValue(getEffect(node, name), effects[name]));
+    const touchedEffects = new Set(); // effects changed in this session
+    const groupOriginals = groups.map(group => ({ group, color: group.color }));
+
+    const applyColor = (hex) => {
+        pickedHex = hex;
+        const header = darkerHeaderEnabled ? darkenColor(hex, HEADER_DARKEN_AMOUNT) : hex;
+        nodes.forEach(node => {
+            node.bgcolor = hex;
+            node.color = header;
+        });
+        groups.forEach(group => {
+            group.color = hex;
+        });
+        redraw(canvas);
+    };
+
+    // The header each node goes back to when the darker header is turned off: the one it came with, or the one a
+    // preset gave it in this session
+    const headerBase = new Map(nodes.map(node => [node, node.color]));
+    let baseDarker = initialDarker;
+
+    // Only the header changes: every node keeps its own body color
+    const applyHeaderOnly = () => {
+        nodes.forEach(node => {
+            const color = headerBase.get(node);
+            if (darkerHeaderEnabled) node.color = darkenColor(currentNodeColor(node), HEADER_DARKEN_AMOUNT);
+            else node.color = baseDarker ? (node.bgcolor ?? color) : color;
+        });
+        redraw(canvas);
+    };
+
+    const restore = () => {
+        originals.forEach(({ node, bgcolor, color, shape, effects }) => {
+            node.bgcolor = bgcolor;
+            node.color = color;
+            node.shape = shape;
+            EFFECT_NAMES.forEach(name => setEffect(node, name, effects[name]));
+        });
+        groupOriginals.forEach(({ group, color }) => {
+            group.color = color;
+        });
+        darkerHeaderEnabled = initialDarker;
+        nodes.forEach(node => headerBase.set(node, node.color));
+        baseDarker = initialDarker;
+        pickedHex = null;
+        headerToggled = false;
+        redraw(canvas);
+    };
+
+    openPicker({
+        canvas,
+        color: currentNodeColor(nodes[0]),
+        title: selectionTitle(nodes, groups),
+        onChange: applyColor,
+        onCancel: () => {
+            cancelled = true;
+            restore();
+        },
+        onReset: restore,
+        onClose: (reason) => {
+            // Remember the header style only when the session is kept (not Cancel/Esc, not undone with Ctrl+Z)
+            if (!cancelled && reason !== "undo" && headerToggled) Settings.darkerHeader = darkerHeaderEnabled;
+            // Same for effect settings: what was kept becomes the start for the next node
+            if (!cancelled && reason !== "undo") touchedEffects.forEach(name => {
+                const value = getEffect(nodes[0], name);
+                if (value && typeof value === "object") Settings.setEffectValue(name, value);
+            });
+        },
+        // Reset is available while any node or group differs from how it started
+        isModified: () =>
+            originals.some((o) => o.node.bgcolor !== o.bgcolor || o.node.color !== o.color || o.node.shape !== o.shape || effectsChanged(o))
+            || groupOriginals.some(({ group, color }) => group.color !== color),
+        shapeConfig: {
+            initialShapes: nodes.map(node => node.shape ?? null),
+            initialDarkerHeader: initialDarker,
+            onShapeChange: (shapeValue) => {
+                nodes.forEach(node => {
+                    node.shape = shapeValue ?? undefined;
+                });
+                redraw(canvas);
+            },
+            onHeaderStyleChange: (isDarker) => {
+                darkerHeaderEnabled = isDarker;
+                headerToggled = true;
+                if (pickedHex) applyColor(pickedHex);
+                else applyHeaderOnly();
+            },
+            // Effects (Nodes 2.0 only); the menu shows the first node's effects and sets them on all of them.
+            // A value is null (off), true (on) or the effect's settings.
+            effectDefs: EFFECTS,
+            initialEffects: originals[0].effects,
+            effectsSupported: effectsSupported(),
+            // Turned on, an effect with settings starts from the last kept ones
+            effectStartValue: (name) => normalizeEffectValue(name, Settings.effectValue(name)) ?? defaultEffectValue(name),
+            onEffectChange: (name, value) => {
+                touchedEffects.add(name);
+                nodes.forEach(node => setEffect(node, name, value));
+                redraw(canvas);
+            },
+            // Presets are saved from the first node and put on all of them (and on the groups, when they have a color)
+            presets: {
+                list: () => Presets.list(),
+                defaultId: () => Presets.defaultId(),
+                save: () => Presets.add(Presets.nextName(), captureStyle(nodes[0])),
+                update: (id) => Presets.update(id, captureStyle(nodes[0])),
+                rename: (id, name) => Presets.update(id, { name }),
+                remove: (id) => Presets.remove(id),
+                setDefault: (id) => Presets.setDefault(id),
+                apply: (preset) => {
+                    nodes.forEach(node => applyStyle(node, preset));
+                    if (preset.bgcolor) groups.forEach(group => { group.color = toHex6(preset.bgcolor) ?? preset.bgcolor; });
+                    darkerHeaderEnabled = hasDarkerHeader(nodes[0]) ?? false;
+                    nodes.forEach(node => headerBase.set(node, node.color));
+                    baseDarker = darkerHeaderEnabled;
+                    pickedHex = toHex6(preset.bgcolor);
+                    redraw(canvas);
+                    return {
+                        hex: currentNodeColor(nodes[0]),
+                        darkerHeader: darkerHeaderEnabled,
+                        shape: preset.shape,
+                        effects: Object.fromEntries(EFFECT_NAMES.map(name => [name, getEffect(nodes[0], name)])),
+                    };
+                },
+                // Colors for the preset's small node; a preset without colors shows the theme's
+                chip: (preset) => {
+                    const body = preset.bgcolor ?? window.LiteGraph?.NODE_DEFAULT_BGCOLOR ?? FALLBACK_NODE_COLOR;
+                    return { body, header: preset.color ?? (preset.bgcolor ? body : window.LiteGraph?.NODE_DEFAULT_COLOR ?? body) };
+                },
+            }
         }
-        if (enableShape) {
-            originalState.hadShape = item.shape !== undefined;
-            originalState.shape = item.shape;
-        }
-        return originalState;
     });
-    
-    // Use existing color from node's colorProp, otherwise use initialColor
-    const startColor = items[0][colorProp] ?? initialColor;
-    
-    // Shape config (only for nodes)
-    const shapeConfig = enableShape ? {
-        initialShapes: items.map(item => item.shape ?? null),
-        initialDarkerHeader: darkerHeaderEnabled,
-        onShapeChange: (shapeValue) => {
-            items.forEach(item => {
-                item.shape = shapeValue;
+}
+
+/** Puts a preset on nodes from the right-click menu, as one undo step */
+function applyPresetToNodes(nodes, preset, canvas = app.canvas) {
+    canvas?.emitBeforeChange?.();
+    try {
+        nodes.forEach(node => applyStyle(node, preset));
+    } finally {
+        canvas?.emitAfterChange?.();
+    }
+    redraw(canvas);
+}
+
+/**
+ * Opens the color picker for one or more groups
+ */
+function openGroupColorPicker(groups, canvas = app.canvas) {
+    if (LovelyColorPicker.isOpen || groups.length === 0) return;
+
+    const originals = groups.map(group => ({ group, color: group.color }));
+
+    const restore = () => {
+        originals.forEach(({ group, color }) => {
+            group.color = color;
+        });
+        redraw(canvas);
+    };
+
+    openPicker({
+        canvas,
+        color: currentGroupColor(groups[0]),
+        title: selectionTitle([], groups),
+        onChange: (hex) => {
+            groups.forEach(group => {
+                group.color = hex;
             });
-            onUpdate();
+            redraw(canvas);
         },
-        onHeaderStyleChange: (isDarker, currentHex) => {
-            darkerHeaderEnabled = isDarker;
-            Settings.darkerHeader = isDarker;
-            items.forEach(item => {
-                if (isDarker) {
-                    item.color = darkenColor(currentHex, HEADER_DARKEN_AMOUNT);
-                } else {
-                    item.color = currentHex;
-                }
-            });
-            onUpdate();
-        }
-    } : null;
-    
-    new LovelyColorPicker(
-        startColor,
-        (newHex) => {
-            items.forEach(item => {
-                item[colorProp] = newHex;
-                if (applyToHeader) {
-                    if (darkerHeaderEnabled) {
-                        item.color = darkenColor(newHex, HEADER_DARKEN_AMOUNT);
-                    } else {
-                        item.color = newHex;
-                    }
-                }
-            });
-            onUpdate();
-        },
-        title,
-        hideReset,
-        () => {
-            // Restore only the properties we modified
-            originalColors.forEach((originalState) => {
-                const { item } = originalState;
-                const savedColor = originalState[colorProp];
-                
-                if (savedColor !== null) item[colorProp] = savedColor;
-                else delete item[colorProp];
-                
-                if (applyToHeader) {
-                    if (originalState.headerColor !== null) item.color = originalState.headerColor;
-                    else delete item.color;
-                }
-                
-                if (enableShape) {
-                    if (originalState.hadShape) {
-                        item.shape = originalState.shape;
-                    } else {
-                        item.shape = undefined;
-                        delete item.shape;
-                    }
-                }
-            });
-            onUpdate();
-        },
-        shapeConfig
-    );
+        onCancel: restore,
+        onReset: restore,
+        isModified: () => originals.some(({ group, color }) => group.color !== color),
+    });
+}
+
+/**
+ * Opens the picker for the current selection: nodes (plus any selected groups), otherwise groups
+ */
+function openForSelection() {
+    const canvas = app.canvas;
+    const nodes = getSelectedNodes(canvas);
+    const groups = getSelectedGroups(canvas);
+    if (nodes.length > 0) {
+        openNodeColorPicker(nodes, canvas, groups);
+        return;
+    }
+    if (groups.length > 0) {
+        openGroupColorPicker(groups, canvas);
+    }
 }
 
 // ============================================================================
@@ -176,104 +383,67 @@ function openColorPicker(items, colorProp, initialColor, title, hideReset, onUpd
 
 app.registerExtension({
     name: "Comfy.LovelyBBQ.ContextMenu",
-    
-    async setup() {
-        // Group color menu - still uses old approach (no new API for groups yet)
-        const origGroupOptions = LGraphGroup.prototype.getMenuOptions;
-        LGraphGroup.prototype.getMenuOptions = function(graphCanvas) {
-            const opts = origGroupOptions?.apply(this, arguments) || [];
-            const group = this;
-            const canvas = graphCanvas || app.canvas;
 
-            opts.push(null);
-            opts.push({
-                content: "Custom Group Color",
-                callback: () => openColorPicker(
-                    [group],
-                    "color",
-                    DEFAULT_GROUP_COLOR,
-                    "Custom Group Color",
-                    false,
-                    () => {
-                        canvas?.setDirty(true, true);
-                        app.graph.setDirtyCanvas(true, true);
-                    }
-                )
-            });
-            return opts;
-        };
+    // A new node starts with the default preset, if one is set (see applyDefaultPreset)
+    nodeCreated(node) {
+        applyDefaultPreset(node, { configuringGraph: !!app.configuringGraph });
     },
-    
-    // Use getNodeMenuItems hook for node context menu
+
+    // Node right-click menu
     getNodeMenuItems(node) {
         const canvas = app.canvas;
-        const nodes = (canvas.selected_nodes?.[node.id]) 
-            ? Object.values(canvas.selected_nodes) 
-            : [node];
+        const nodes = clickedFirst(node, getSelectedNodes(canvas));
+        const presets = Presets.list();
 
         return [
             null, // separator
             {
                 content: nodes.length > 1 ? `Custom Node Color (${nodes.length})` : "Custom Node Color",
-                callback: () => openColorPicker(
-                    nodes,
-                    "bgcolor",
-                    DEFAULT_NODE_COLOR,
-                    nodes.length > 1 ? `Custom Color (${nodes.length})` : "Custom Node Color",
-                    nodes.length > 1,
-                    () => canvas.setDirty(true, true),
-                    true,  // Apply to header as well
-                    true   // Enable shape selector
-                )
+                callback: () => openNodeColorPicker(nodes, canvas)
+            },
+            // Saved presets, one click away
+            ...(presets.length ? [{
+                content: "Apply Preset",
+                has_submenu: true,
+                submenu: {
+                    options: presets.map(preset => ({
+                        content: preset.name,
+                        callback: () => applyPresetToNodes(nodes, preset, canvas)
+                    }))
+                }
+            }] : [])
+        ];
+    },
+
+    // Canvas right-click menu: shown when right-clicking a group (classic canvas renderer)
+    getCanvasMenuItems(canvas) {
+        const [x, y] = canvas?.graph_mouse ?? [];
+        const group = canvas?.graph?.getGroupOnPos?.(x, y);
+        if (!group) return [];
+
+        const groups = clickedFirst(group, getSelectedGroups(canvas));
+
+        return [
+            null, // separator
+            {
+                content: groups.length > 1 ? `Custom Group Color (${groups.length})` : "Custom Group Color",
+                callback: () => openGroupColorPicker(groups, canvas)
             }
         ];
     },
 
-    // Commands for keyboard shortcuts
+    // Button in the selection toolbox (works for nodes and groups in both renderers)
+    getSelectionToolboxCommands(selectedItem) {
+        return isNode(selectedItem) || isGroup(selectedItem) ? [COMMAND_ID] : [];
+    },
+
+    // Commands for keyboard shortcuts and the selection toolbox
     commands: [
         {
-            id: "customColor",
+            id: COMMAND_ID,
             label: "Custom Color",
-            function: () => {
-                const canvas = app.canvas;
-                const graph = app.graph;
-                
-                // Check for selected nodes first (priority over groups)
-                const selectedNodes = canvas.selected_nodes ? Object.values(canvas.selected_nodes) : [];
-                if (selectedNodes.length > 0) {
-                    openColorPicker(
-                        selectedNodes,
-                        "bgcolor",
-                        DEFAULT_NODE_COLOR,
-                        selectedNodes.length > 1 ? `Custom Color (${selectedNodes.length})` : "Custom Node Color",
-                        selectedNodes.length > 1,
-                        () => canvas.setDirty(true, true),
-                        true,  // Apply to header as well
-                        true   // Enable shape selector
-                    );
-                    return;
-                }
-                
-                // If no nodes selected, check for selected group
-                let selectedGroup = null;
-                if (graph._groups && graph._groups.length > 0) {
-                    selectedGroup = graph._groups.find(g => g._selected || g.selected);
-                }
-                
-                if (selectedGroup) {
-                    openColorPicker(
-                        [selectedGroup],
-                        "color",
-                        DEFAULT_GROUP_COLOR,
-                        "Custom Group Color",
-                        false,
-                        () => {
-                            canvas?.setDirty(true, true);
-                            graph.setDirtyCanvas(true, true);
-                        }
-                    );
-                }
-            }
+            icon: "icon-[lucide--palette]",
+            function: openForSelection
         }
     ],
 
@@ -281,7 +451,7 @@ app.registerExtension({
     keybindings: [
         {
             combo: { key: "c" },
-            commandId: "customColor"
+            commandId: COMMAND_ID
         }
     ]
 });
