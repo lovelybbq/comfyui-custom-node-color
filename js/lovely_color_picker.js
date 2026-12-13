@@ -376,7 +376,7 @@ const ColorUtils = {
 
 const FavoritesManager = {
     KEY: "ComfyUI_CustomColorNode_Favorites",
-    MAX: 24, // one row of 8 in the panel, the rest in the "more" overlay
+    MAX: 39, // 7 in the panel's row (the 8th spot is "more"), the rest in 4 full rows of 8 in the overlay
     load: () => {
         try {
             const favs = JSON.parse(localStorage.getItem(FavoritesManager.KEY));
@@ -599,16 +599,18 @@ export class LovelyColorPicker {
             });
         }
 
-        // Eyedropper
-        if (window.EyeDropper) {
-            $el("button", {
-                className: "cp-icon-btn",
-                html: ICONS.eyedropper,
-                attrs: { type: "button", title: "Pick color from screen", "aria-label": "Pick color from screen" },
-                events: { click: () => this.activateEyedropper() },
-                parent: ctrlRow
-            });
-        }
+        // Eyedropper. Browsers only offer it on HTTPS or localhost, and only Chromium has it at all: without it the
+        // button stays, greyed out, and says why (ComfyUI opened with --listen over plain HTTP loses it, issue #12)
+        const eyedropperOff = !window.EyeDropper && (window.isSecureContext === false
+            ? "The eyedropper needs HTTPS or localhost (the browser turns it off on plain HTTP)"
+            : "This browser has no eyedropper (Chrome and Edge have it)");
+        $el("button", {
+            className: "cp-icon-btn eyedropper",
+            html: ICONS.eyedropper,
+            attrs: { type: "button", title: eyedropperOff || "Pick color from screen", "aria-label": eyedropperOff || "Pick color from screen" },
+            events: { click: () => this.activateEyedropper() },
+            parent: ctrlRow
+        }).disabled = !!eyedropperOff;
 
         // Favorites
         this.starBtn = $el("button", { 
@@ -1253,6 +1255,10 @@ export class LovelyColorPicker {
         });
         this.renderFavoritesPopover(this.getCurrentHex().toUpperCase());
         this.updateMoreButton();
+        // With many colors the overlay reaches past the panel's bottom: where that would leave the window, the panel
+        // moves up just enough, so every color stays on screen
+        const overflow = Math.ceil(this.favPopover.getBoundingClientRect().bottom) + PANEL_MARGIN - window.innerHeight;
+        if (overflow > 0) this.placePanel(this.position.left, this.position.top - overflow);
     }
 
     renderFavoritesPopover(current) {
