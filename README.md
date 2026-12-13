@@ -33,6 +33,7 @@ Colors, shapes, effects and presets, one press of <kbd>C</kbd> away.
 
 Select one or more nodes or groups, then press <kbd>C</kbd>, click the palette button in the selection toolbox, or right-click and choose **Custom Node Color**.
 
+- **Header:** the name of the node or group you're coloring, with a dot in the current color. With several selected it shows a count, like "3 nodes".
 - **Color:** saturation/value square, hue slider, RGB and HEX fields.
 - **Eyedropper:** picks any pixel on your screen, even outside the browser.
 - **Favorites:** ☆ saves the current color (up to 24). One row is always visible, and `…` unfolds the rest. Drag a color to reorder (hold it over `…` to drop it into the rest), and right-click it to **Remove** it.
@@ -157,6 +158,7 @@ Then restart ComfyUI.
 
 | Control | Where | What it does |
 | :--- | :--- | :--- |
+| **Header** | Top of the picker | The node or group name with a dot in the current color, or a count ("2 nodes, 1 group") when several are selected. |
 | **Color** | Square and hue slider | Saturation/value square plus hue. RGB and HEX fields below it. |
 | **Eyedropper** | 🖊️ next to HEX | Picks a pixel anywhere on the screen (Chromium browsers). |
 | **Favorite** | ☆ / ★ | Saves the current color or removes it. Up to 24, oldest first out, with a warning before one is replaced. |

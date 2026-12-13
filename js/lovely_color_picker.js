@@ -51,7 +51,14 @@ if (!document.getElementById('lovely-picker-styles')) {
            switch instantly, so the footer lags behind the live preview. No fades in nodes while the picker is open. */
         body.cp-picker-open [data-node-id] button { transition: none !important; }
         .cp-header { display: flex; align-items: center; height: 20px; font-size: 14px; font-weight: 600; }
-        .cp-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        /* What is being colored: a dot in the picked color and the node or group name, in body text so it reads
+           as context next to the controls rather than as a heading */
+        .cp-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; }
+        .cp-title-dot {
+            flex: none; width: 12px; height: 12px; border-radius: 50%;
+            box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cp-fg) 15%, transparent);
+        }
+        .cp-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         /* A 32px button on the 20px title line: it reaches 6px into the padding above and the gap below, so the
            row stays as tall as the text and its icon lines up with the Effects icon in the last column */
         .cp-header .cp-icon-btn { margin: -6px 0; }
@@ -506,7 +513,9 @@ export class LovelyColorPicker {
         // Grip (drag handle) and header
         this.gripEl = $el("div", { className: "cp-grip", html: ICONS.grip, attrs: { title: "Drag to move" }, parent: this.el });
         this.headerEl = $el("div", { className: "cp-header", parent: this.el });
-        $el("span", { className: "cp-title", text: this.title, parent: this.headerEl });
+        const titleEl = $el("div", { className: "cp-title", parent: this.headerEl });
+        this.titleDot = $el("span", { className: "cp-title-dot", attrs: { "aria-hidden": "true" }, parent: titleEl });
+        $el("span", { className: "cp-title-text", text: this.title, attrs: { title: this.title }, parent: titleEl });
         // Presets (nodes only): a button at the header's end, in the same column as the Effects button below
         if (this.presetConfig) {
             this.presetsBtn = $el("button", {
@@ -928,6 +937,7 @@ export class LovelyColorPicker {
         const curRgb = this.getCurrentRgb();
         const hex = ColorUtils.rgbToHex(curRgb.r, curRgb.g, curRgb.b);
 
+        this.titleDot.style.background = hex;
         if (skipInputType !== 'hex') this.hexInput.value = hex;
         if (skipInputType !== 'rgb') {
             this.rgbInputs.r.value = curRgb.r; this.rgbInputs.g.value = curRgb.g; this.rgbInputs.b.value = curRgb.b;

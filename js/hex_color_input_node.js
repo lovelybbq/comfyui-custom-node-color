@@ -31,7 +31,7 @@ function addPickButton(node) {
             new LovelyColorPicker({
                 canvas: app.canvas,
                 color: toHex6(original),
-                title: "Pick Hex Color",
+                title: node.getTitle?.() || node.title || "Hex Color Input",
                 onChange: (hex) => setColor(toHex6(hex)),
                 onCancel: restore,
                 onReset: restore,

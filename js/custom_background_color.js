@@ -142,6 +142,14 @@ function redraw(canvas) {
     refreshNodeEffects(); // a newly colored node may need readable text
 }
 
+/** The picker's title: the node or group name for one, a count for several ("3 nodes", "2 nodes, 1 group") */
+function selectionTitle(nodes, groups) {
+    if (nodes.length === 1 && groups.length === 0) return nodes[0].getTitle?.() || nodes[0].title || nodes[0].type || "Node";
+    if (groups.length === 1 && nodes.length === 0) return groups[0].title || "Group";
+    const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    return [nodes.length && count(nodes.length, "node"), groups.length && count(groups.length, "group")].filter(Boolean).join(", ");
+}
+
 function openPicker(options) {
     try {
         new LovelyColorPicker(options);
@@ -227,11 +235,10 @@ function openNodeColorPicker(nodes, canvas = app.canvas, groups = []) {
         redraw(canvas);
     };
 
-    const count = nodes.length + groups.length;
     openPicker({
         canvas,
         color: currentNodeColor(nodes[0]),
-        title: count > 1 ? `Custom Color (${count})` : "Custom Node Color",
+        title: selectionTitle(nodes, groups),
         onChange: applyColor,
         onCancel: () => {
             cancelled = true;
@@ -341,7 +348,7 @@ function openGroupColorPicker(groups, canvas = app.canvas) {
     openPicker({
         canvas,
         color: currentGroupColor(groups[0]),
-        title: groups.length > 1 ? `Custom Group Color (${groups.length})` : "Custom Group Color",
+        title: selectionTitle([], groups),
         onChange: (hex) => {
             groups.forEach(group => {
                 group.color = hex;
