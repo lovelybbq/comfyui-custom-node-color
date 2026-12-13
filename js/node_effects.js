@@ -106,6 +106,11 @@ export const EFFECTS = {
         }
         ${node} ${FRAME}[class*="bg-bypass"]:has(+ .bg-node-header, + * > .bg-node-header)::after {
             background-image: linear-gradient(color-mix(in oklab, var(--color-bypass) 60%, transparent) 0 0);
+        }
+        /* Positioning the frame for that piece also shrinks the bypass veil (the frame's ::before, which otherwise
+           spans the whole node) to the frame, and the footer lost its purple: stretch the veil back down over it */
+        ${node} ${FRAME}[class*="bg-bypass"]:has(+ .bg-node-header, + * > .bg-node-header)::before {
+            bottom: calc(-1 * var(--cp-fo, 0px));
         }`,
     },
 };
@@ -211,7 +216,7 @@ const settingAttr = (name, key) => `data-cp-${name}-${key}`;
 const settingsOf = (name) => Object.entries(EFFECTS[name].settings ?? {});
 const SETTING_VARS = EFFECT_NAMES.flatMap(name => settingsOf(name).filter(([, s]) => s.type !== "toggle").map(([key]) => settingVar(name, key)));
 const SETTING_ATTRS = EFFECT_NAMES.flatMap(name => settingsOf(name).filter(([, s]) => s.type === "toggle").map(([key]) => settingAttr(name, key)));
-const MEASURED_VARS = ["--cp-a", "--cp-s", "--cp-f", "--cp-fh", "--cp-r", "--cp-rbl", "--cp-wl",
+const MEASURED_VARS = ["--cp-a", "--cp-s", "--cp-f", "--cp-fh", "--cp-r", "--cp-rbl", "--cp-fo", "--cp-wl",
     ...["b", "f"].flatMap(part => ["acc", "trk", "knb"].map(k => `--cp-${part}-${k}`)),
     ...["h", "b", "f"].flatMap(part => Object.keys(INK_ROLES).map(role => `--cp-${part}-${role}`))];
 
@@ -405,6 +410,9 @@ function createRenderer() {
         setVar(el, "--cp-fh", `color-mix(in srgb, ${css(fill)} 88%, white)`);
         el.style.setProperty("--cp-r", `${fs.borderTopLeftRadius} ${fs.borderTopRightRadius} ${fs.borderBottomRightRadius} ${fs.borderBottomLeftRadius}`);
         el.style.setProperty("--cp-rbl", fs.borderBottomLeftRadius);
+        // How far a footer reaches below the frame (layout px, so canvas zoom doesn't matter): see the stripe's veil
+        const holder = frame.parentElement;
+        el.style.setProperty("--cp-fo", `${holder ? Math.max(0, holder.offsetHeight - frame.offsetTop - frame.offsetHeight) : 0}px`);
 
         // One direction for the node's text, accents and toggles (see nodeDirection)
         const root = getComputedStyle(document.documentElement);

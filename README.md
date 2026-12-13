@@ -20,7 +20,7 @@ Colors, shapes, effects and presets, one press of <kbd>C</kbd> away.
 
 - 🎨 **Native look.** Styled like ComfyUI's own menus, with its theme colors and corner sizes, dark or light.
 - ⚡ **Fast.** Select nodes or groups, press <kbd>C</kbd>, pick, done. Batches work too.
-- ⭐ **Favorites.** Keep up to 24 colors one click away, in the order you drag them into.
+- ⭐ **Favorites.** Keep up to 39 colors one click away, in the order you drag them into.
 - ✦ **Effects.** Outline, tinted widgets and a side stripe, all in the node's own colors.
 - 🗂️ **Presets.** Save a node's whole look and put it on other nodes, or make it the default for every new node.
 - 🔤 **Readable text.** Text turns dark or light to match the color, so every label stays easy to read.
@@ -36,9 +36,9 @@ Select one or more nodes or groups, then press <kbd>C</kbd>, click the palette b
 - **Header:** the name of the node or group you're coloring, with a dot in the current color. With several selected it shows a count, like "3 nodes".
 - **Color:** saturation/value square, hue slider, RGB and HEX fields.
 - **Eyedropper:** picks any pixel on your screen, even outside the browser.
-- **Favorites:** ☆ saves the current color (up to 24). One row is always visible, and `…` unfolds the rest. Drag a color to reorder (hold it over `…` to drop it into the rest), and right-click it to **Remove** it.
+- **Favorites:** ☆ saves the current color (up to 39). One row is always visible, and `…` unfolds the rest. Drag a color to reorder (hold it over `…` to drop it into the rest), and right-click it to **Remove** it.
 - **Shapes:** Default, Box, Round and Card.
-- **Darker header:** a deeper shade of the color for the title bar.
+- **Darker header:** a deeper shade of the color for the title bar (on until you turn it off).
 - **Reset:** ↺ puts the original color, shape and effects back.
 - **Move it:** drag the three dots at the top. It stays inside the window and reopens where you left it.
 - <kbd>Enter</kbd> applies, <kbd>Esc</kbd> cancels, and clicking away keeps your changes.
@@ -149,7 +149,9 @@ Then restart ComfyUI.
 | Browser | Eyedropper |
 | :--- | :---: |
 | Chrome, Edge, Opera | ✅ |
-| Firefox, Safari | ❌ (the button is hidden) |
+| Firefox, Safari | ❌ (the button is greyed out) |
+
+Browsers only allow the eyedropper on HTTPS or `localhost`. If you open ComfyUI from another machine over plain HTTP (for example with `--listen`), the button is greyed out; hover it to see why.
 
 <details>
 <summary><b>Full controls reference</b></summary>
@@ -160,12 +162,12 @@ Then restart ComfyUI.
 | :--- | :--- | :--- |
 | **Header** | Top of the picker | The node or group name with a dot in the current color, or a count ("2 nodes, 1 group") when several are selected. |
 | **Color** | Square and hue slider | Saturation/value square plus hue. RGB and HEX fields below it. |
-| **Eyedropper** | 🖊️ next to HEX | Picks a pixel anywhere on the screen (Chromium browsers). |
-| **Favorite** | ☆ / ★ | Saves the current color or removes it. Up to 24, oldest first out, with a warning before one is replaced. |
+| **Eyedropper** | 🖊️ next to HEX | Picks a pixel anywhere on the screen (Chromium browsers, on HTTPS or localhost). |
+| **Favorite** | ☆ / ★ | Saves the current color or removes it. Up to 39, oldest first out, with a warning before one is replaced. |
 | **Favorites row** | Under HEX | Click to use. Drag to reorder (hold over `…` to reach the rest; <kbd>Esc</kbd> puts it back). `…` unfolds the rest, click it again to fold. Right-click → **Remove**, or focus and press Delete. |
 | **Reset** | ↺ | Puts every selected node back to its original color, shape and effects. |
 | **Shape** | Shape icons | Default, Box, Round or Card (hover for the name). |
-| **Darker header** | Icon after the shapes | A darker title bar. Uncolored nodes start from your last choice (kept when you press Done). |
+| **Darker header** | Icon after the shapes | A darker title bar. On at first; uncolored nodes then start from your last choice (kept when you press Done). |
 | **Effects** | ✦ | Opens the Effects menu. Click an effect to turn it on or off. Enter or Space opens it, ↑/↓ move, Esc closes. |
 | **Outline** | Effects menu | Line around the node. Width 1–4 px, Tone, and **Widgets** (a 1 px line around each field, on by default). |
 | **Tinted widgets** | Effects menu | Fields take the header color (a darker node shade when the darker header is off). Toggles, sliders and the seed button use a light or deep version of the node color, whichever stands out (at least 3:1). |

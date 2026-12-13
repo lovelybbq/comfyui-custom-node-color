@@ -28,8 +28,9 @@ const Settings = {
     save() {
         localStorage.setItem(SETTINGS_KEY, JSON.stringify(this._cache));
     },
+    // On until the user turns it off once: a header in the body's own color reads as a bug (issue #12)
     get darkerHeader() {
-        return !!this.load().darkerHeader;
+        return this.load().darkerHeader ?? true;
     },
     set darkerHeader(value) {
         this.load().darkerHeader = value;
