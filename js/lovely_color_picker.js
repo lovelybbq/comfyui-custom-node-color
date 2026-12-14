@@ -1081,7 +1081,7 @@ export class LovelyColorPicker {
         };
         const up = () => { stopListening(); if (drag) finish(true); };
         const cancel = () => { stopListening(); if (drag) finish(false); };
-        function finish(keep, { animate = true } = {}) {
+        const finish = (keep, { animate = true } = {}) => {
             stopListening();
             if (drag.done) return;
             drag.done = true;
@@ -1106,8 +1106,7 @@ export class LovelyColorPicker {
                 { duration: FAV_ANIM_MS, easing: "ease-out", fill: "forwards" });
             anim.onfinish = settle;
             setTimeout(settle, FAV_ANIM_MS + 200);
-        }
-        finish = finish.bind(this);
+        };
         window.addEventListener("pointermove", move, true);
         window.addEventListener("pointerup", up, true);
         window.addEventListener("pointercancel", cancel, true);
